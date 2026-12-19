@@ -18,6 +18,20 @@ podTemplate(
   envVars: [
       envVar(key: 'HOME', value: '/home/jenkins/agent/workspace'),
   ],
+  yamlMergeStrategy: merge(),
+  yaml: '''
+apiVersion: v1
+kind: Pod
+spec:
+  initContainers:
+    - name: restore-maven-cache
+      volumeMounts:
+        - name: volume-1
+          mountPath: /cache
+          readOnly: true
+        - name: volume-0
+          mountPath: /home/jenkins/.m2
+''',
 ) {
   nodeWithTimeout(POD_LABEL) {
     withEnv([
