@@ -50,36 +50,67 @@ spec:
       stage('Preparation') {
         checkout scm
         sh './prep.sh'
+        stash includes: 'jenkins.war', name: 'war'
       }
 
-      stage('Build') {
-        sh 'make package && python3 -m pytest bin --junitxml target/junit.xml'
-        junit 'target/junit.xml'
-        def results = '*.war, target/debian/*.deb, target/rpm/*.rpm'
-        stash includes: results, name: 'results'
-        archiveArtifacts results
-      }
-    }
-  }
-}
+      def branches = [:]
 
-nodeWithTimeout('docker') {
-  stage('Test') {
-    checkout scm
-    unstash 'results'
-    
-    ansiColor('xterm') {
-      sh '''
-          cat /proc/cpuinfo
-          cat /proc/meminfo
-          python3.14 -m venv venv
-          . venv/bin/activate
-          pip install -U pip wheel
-          pip install -r requirements.txt
-          ANSIBLE_FORCE_COLOR=true molecule test
-          ANSIBLE_FORCE_COLOR=true molecule test -s servlet
-          deactivate
-      '''.stripIndent()
+      branches['Linux'] = {
+        stage('Build') {
+          sh 'make package && python3 -m pytest bin --junitxml target/junit.xml'
+          junit 'target/junit.xml'
+          def results = '*.war, target/debian/*.deb, target/rpm/*.rpm'
+          stash includes: results, name: 'results'
+          archiveArtifacts results
+        }
+
+        stage('Integration tests') {
+          nodeWithTimeout('docker') {
+            checkout scm
+            unstash 'results'
+
+            ansiColor('xterm') {
+              sh '''
+                  cat /proc/cpuinfo
+                  cat /proc/meminfo
+                  python3.14 -m venv venv
+                  . venv/bin/activate
+                  pip install -U pip wheel
+                  pip install -r requirements.txt
+                  ANSIBLE_FORCE_COLOR=true molecule test
+                  ANSIBLE_FORCE_COLOR=true molecule test -s servlet
+                  deactivate
+              '''.stripIndent()
+            }
+          }
+        }
+      }
+
+      branches['Windows'] = {
+        nodeWithTimeout('windows-2025') {
+          withEnv([
+            "WAR=${WORKSPACE}/jenkins.war",
+            "MSI=${WORKSPACE}/jenkins.msi",
+          ]) {
+            stage('Build') {
+              checkout scm
+              unstash 'war'
+
+              powershell '''
+              & ./make.ps1 msi -SuppressValidation $true
+              if ($LASTEXITCODE -ne 0) {
+                throw "MSI build failed with exit code $LASTEXITCODE"
+              }
+              $msis = @(Get-ChildItem -Filter 'jenkins-*.msi' -Recurse)
+              Copy-Item -Path $msis[0].FullName -Destination './jenkins.msi'
+              '''
+              archiveArtifacts artifacts: 'jenkins.msi', fingerprint: true
+            }
+          }
+        }
+      }
+
+      parallel branches
     }
   }
 }

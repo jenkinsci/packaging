@@ -9,7 +9,8 @@ Param(
     [String] $ArtifactName = $env:ARTIFACTNAME,
     [String] $BannerBmp = '',
     [String] $DialogBmp = '',
-    [String] $InstallerIco = ''
+    [String] $InstallerIco = '',
+    [bool] $SuppressValidation = $false
 )
 
 if($UseTracing) { Set-PSDebug -Trace 1 }
@@ -84,7 +85,19 @@ if($MSBuildPath -ne '') {
 
 Copy-Item -Force -Path .\Update-JenkinsVersion.ps1 -Destination tmp
 
-msbuild "jenkins.wixproj" /p:Stable="${isLts}" /p:WAR="${War}" /p:Configuration=Release /p:DisplayVersion=$JenkinsVersion /p:ProductName="${ProductName}" /p:ProductSummary="${ProductSummary}" /p:ProductVendor="${ProductVendor}" /p:ArtifactName="${ArtifactName}" /p:BannerBmp="${BannerBmp}" /p:DialogBmp="${DialogBmp}" /p:InstallerIco="${InstallerIco}"
+msbuild "jenkins.wixproj" `
+    /p:Stable="${isLts}" `
+    /p:WAR="${War}" `
+    /p:Configuration=Release `
+    /p:DisplayVersion=$JenkinsVersion `
+    /p:ProductName="${ProductName}" `
+    /p:ProductSummary="${ProductSummary}" `
+    /p:ProductVendor="${ProductVendor}" `
+    /p:ArtifactName="${ArtifactName}" `
+    /p:BannerBmp="${BannerBmp}" `
+    /p:DialogBmp="${DialogBmp}" `
+    /p:InstallerIco="${InstallerIco}" `
+    /p:SuppressValidation=$SuppressValidation
 
 Get-ChildItem .\bin\Release -Filter *.msi -Recurse |
     Foreach-Object {
