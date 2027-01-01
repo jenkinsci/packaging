@@ -1,7 +1,8 @@
 [CmdletBinding()]
 Param(
     [Parameter(Position=1)]
-    [String] $target = "package"
+    [String] $target = "package",
+    [bool] $SuppressValidation = $false
 )
 
 # # refers to the definition of a release target
@@ -43,7 +44,7 @@ function New-Msi() {
     if(-not $global:msiDone) {
         Push-Location ./msi/build
         try {
-            & ./build.ps1
+            & ./build.ps1 -SuppressValidation:$SuppressValidation
             $global:msiDone = $true
         } finally {
             Pop-Location

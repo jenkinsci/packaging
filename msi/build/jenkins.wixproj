@@ -15,6 +15,7 @@
     <SetMsiAssemblyNameFileVersion>True</SetMsiAssemblyNameFileVersion>
     <DefineSolutionProperties>false</DefineSolutionProperties>
     <SuppressSpecificWarnings>1076</SuppressSpecificWarnings>
+    <SuppressValidation Condition=" '$(SuppressValidation)' == '' ">false</SuppressValidation>
     <Cultures>en-US</Cultures>
   </PropertyGroup>
   
